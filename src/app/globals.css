@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: #36393f;
+  color: white;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.card {
+  @apply bg-discord-darker rounded-lg p-6 shadow-lg;
+}
+
+.btn-primary {
+  @apply bg-discord-blurple text-white px-6 py-2 rounded-md hover:bg-opacity-80 transition-colors font-medium;
+}
+
+.btn-danger {
+  @apply bg-discord-red text-white px-6 py-2 rounded-md hover:bg-opacity-80 transition-colors font-medium;
+}
+
+.input {
+  @apply bg-discord-darkest text-white px-4 py-2 rounded-md border border-gray-600 focus:border-discord-blurple focus:outline-none w-full;
+}
+
+.toggle {
+  @apply relative inline-flex h-6 w-11 items-center rounded-full cursor-pointer transition-colors;
+}
+
+.toggle-active {
+  @apply bg-discord-green;
+}
+
+.toggle-inactive {
+  @apply bg-gray-600;
+}
