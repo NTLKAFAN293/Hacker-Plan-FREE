@@ -77,6 +77,10 @@ async function checkPermission(member: GuildMember, cmdConfig: any, message: Mes
   const allowedUsers = cmdConfig.allowedUsers || [];
   const allowedChannels = cmdConfig.allowedChannels || [];
 
+  if (allowedChannels.length > 0 && !allowedChannels.includes(message.channel.id)) {
+    return false;
+  }
+
   if (allowedUsers.length > 0 && allowedUsers.includes(member.id)) return true;
 
   if (allowedRoles.length > 0) {
@@ -85,11 +89,13 @@ async function checkPermission(member: GuildMember, cmdConfig: any, message: Mes
     }
   }
 
-  if (allowedChannels.length > 0 && !allowedChannels.includes(message.channel.id)) {
-    return false;
+  if (allowedChannels.length > 0 && allowedChannels.includes(message.channel.id)) {
+    if (allowedRoles.length === 0 && allowedUsers.length === 0) {
+      return true;
+    }
   }
 
-  if (allowedRoles.length === 0 && allowedUsers.length === 0) {
+  if (allowedRoles.length === 0 && allowedUsers.length === 0 && allowedChannels.length === 0) {
     return member.permissions.has(PermissionFlagsBits.ModerateMembers);
   }
 

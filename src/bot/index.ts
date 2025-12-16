@@ -1,9 +1,14 @@
 import { Client, GatewayIntentBits, Partials, Events, PermissionFlagsBits } from "discord.js";
 import { db, verificationCodes, guilds, guildConfigs, protectionSettings, commandConfigs } from "../db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, gt } from "drizzle-orm";
 import { nanoid } from "nanoid";
+import { randomBytes } from "crypto";
 import { handleCommand } from "./commands";
 import { handleGuildMemberAdd } from "./events/guildMemberAdd";
+
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const MAX_REQUESTS = 3;
+const RATE_LIMIT_WINDOW = 5 * 60 * 1000;
 
 const client = new Client({
   intents: [
@@ -85,8 +90,44 @@ client.on(Events.MessageCreate, async (message) => {
   }
 });
 
+function generateSecureCode(): string {
+  const bytes = randomBytes(6);
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 8; i++) {
+    code += chars[bytes[i % 6] % chars.length];
+  }
+  return code;
+}
+
+function checkRateLimit(username: string): { allowed: boolean; retryAfter?: number } {
+  const now = Date.now();
+  const key = username.toLowerCase();
+  const entry = rateLimitMap.get(key);
+  
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW });
+    return { allowed: true };
+  }
+  
+  if (entry.count >= MAX_REQUESTS) {
+    return { allowed: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+  
+  entry.count++;
+  return { allowed: true };
+}
+
 export async function sendVerificationCode(discordUsername: string): Promise<{ success: boolean; message: string }> {
   try {
+    const rateLimit = checkRateLimit(discordUsername);
+    if (!rateLimit.allowed) {
+      return { 
+        success: false, 
+        message: `تم تجاوز الحد المسموح. حاول مرة أخرى بعد ${rateLimit.retryAfter} ثانية.` 
+      };
+    }
+
     const users = await client.users.cache;
     let targetUser = null;
 
@@ -121,7 +162,14 @@ export async function sendVerificationCode(discordUsername: string): Promise<{ s
       return { success: false, message: "لم يتم العثور على المستخدم. تأكد أنك في سيرفر مشترك مع البوت." };
     }
 
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    await db.update(verificationCodes)
+      .set({ used: true })
+      .where(and(
+        eq(verificationCodes.discordUsername, discordUsername.toLowerCase()),
+        eq(verificationCodes.used, false)
+      ));
+
+    const code = generateSecureCode();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
     await db.insert(verificationCodes).values({

@@ -21,15 +21,32 @@ A Discord bot with a web dashboard similar to ProBot.io. Users can control the b
 ├── package.json
 ├── tsconfig.json
 ├── next.config.js
-├── tailwind.config.js
+├── tailwind.config.cjs
+├── postcss.config.cjs
 └── drizzle.config.ts
 ```
 
 ## Features
-1. **Authentication**: DM-based verification (user enters Discord username, receives code via DM)
+1. **Authentication**: DM-based verification with secure code generation (crypto.randomBytes)
+   - Rate limiting: 3 requests per 5 minutes per username
+   - Codes expire after 10 minutes
+   - Previous unused codes are invalidated when new one is sent
+
 2. **Dashboard**: Shows servers where user has Administrator permission
-3. **Admin Commands**: timeout, ban, kick, warn, mute, unmute with customizable aliases
-4. **Protection**: Anti-link (via AutoMod), Anti-bot (kick bots on join)
+   - Server configuration with tabs for Commands and Protection
+
+3. **Admin Commands**: 
+   - timeout/wl - كتم مؤقت (customizable alias)
+   - ban - حظر
+   - kick - طرد
+   - warn - تحذير
+   - mute - كتم
+   - unmute - إلغاء الكتم
+   - All commands support role/user/channel restrictions
+
+4. **Protection Features**:
+   - Anti-link (via Discord AutoMod) - except for admins and allowed roles
+   - Anti-bot - kicks bots on join except from allowed users
 
 ## Tech Stack
 - Discord.js v14
@@ -50,11 +67,27 @@ A Discord bot with a web dashboard similar to ProBot.io. Users can control the b
 - Web only: `npm run web`
 
 ## Database
-Uses Drizzle ORM with PostgreSQL. Run `npm run db:push` to sync schema.
+Uses Drizzle ORM with PostgreSQL. Run `npx drizzle-kit push:pg` to sync schema.
+
+Tables:
+- users: Discord user info
+- sessions: Login sessions
+- verificationCodes: DM verification codes
+- guilds: Discord server info
+- guildConfigs: Server settings (prefix, language)
+- commandConfigs: Per-command settings (alias, allowed roles/users/channels)
+- protectionSettings: Anti-link, anti-bot settings
 
 ## User Preferences
 - Language: Arabic (RTL interface)
 - Style: Discord-like dark theme
 
+## Security Notes
+- Discord integration uses environment secrets (not Replit integrations)
+- Verification codes use cryptographically secure random generation
+- Rate limiting prevents abuse of verification endpoint
+
 ## Recent Changes
 - Initial project setup (Dec 16, 2025)
+- Added rate limiting and secure code generation
+- Fixed channel-only permission checking
